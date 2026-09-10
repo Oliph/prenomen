@@ -1,0 +1,71 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "prenomen"
+version = "2.0.0"
+description = "Infer gender from a personal name, combining name-gender dictionaries with a language model."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "THIRD-PARTY-LICENSES.md"]
+requires-python = ">=3.10"
+authors = [{ name = "Olivier Philippe" }]
+keywords = ["gender", "name", "bibliometrics", "llm", "scientometrics"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+dependencies = [
+    # 1.92.0 is the first release with chat.completions.parse; before that the
+    # structured-output parse helper lived only under client.beta.
+    "openai>=1.92",
+    "pydantic>=2.0",
+    "jinja2>=3.1",
+    "pyyaml>=6.0",
+    # Only for loading the name-gender dictionaries, which run to millions of rows
+    # (WGND is 3.8M names): the loaders group and aggregate them vectorised, and
+    # row-wise Python there would take far longer. Nothing reads your data.
+    "pandas>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.urls]
+Homepage = "https://github.com/Oliph/prenomen"
+Source = "https://github.com/Oliph/prenomen"
+Issues = "https://github.com/Oliph/prenomen/issues"
+Changelog = "https://github.com/Oliph/prenomen/releases"
+
+[project.scripts]
+prenomen-dicts = "prenomen.dictionaries:entrypoint"
+
+# Whitelist the sdist: by default hatch ships every non-ignored file, which would
+# include local working notes and anything else lying untracked in the tree.
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/prenomen",
+    "tests",
+    "examples",
+    "README.md",
+    "LICENSE",
+    "THIRD-PARTY-LICENSES.md",
+    "CITATION.cff",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/prenomen"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

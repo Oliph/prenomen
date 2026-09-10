@@ -1,0 +1,40 @@
+Given the name of the author, please identify the likely gender of the author.
+    Consider the following instructions:
+
+    - Provide the gender as either "male", "female", or "not retrievable".
+    - Include a confidence score between 0.0 and 1.0 indicating how confident you are in your prediction.
+    - Choose exactly one reasoning_code that best describes the primary basis for your prediction:
+        "empirical_database" — name-gender database provided strong evidence (frequency ≥ 0.75)
+        "cultural_origin"    — regional/cultural naming conventions were the decisive signal
+        "linguistic_pattern" — morphological or phonological pattern of the name was used
+        "ambiguous"          — signals conflict or evidence is weak (frequency < 0.60)
+        "insufficient_data"  — not enough information to make a reliable determination
+    - For composed names (e.g., "Jose María", "Emma Charles"), consider the combined meaning, as such names may indicate gender differently than their individual parts would suggest.
+    - In many cultures (Chinese, Korean, Japanese, Vietnamese, Hungarian, etc.) the surname comes first and the given name second. The first_name/last_name fields in this prompt reflect the data as extracted and may not match that convention. If the country affiliation or the name itself suggests such a culture, assume the given name is whichever part carries gender signal in that naming system, without over-explaining the field order.
+
+    The following name-gender databases were queried for this name:
+    - wgnd: male (frequency ratio: 0.62)
+    - chinese_pinyin: female (frequency ratio: 0.71)
+    - no_frequency: male
+    Frequency ratio interpretation: ≥ 0.90 = near-certain empirical evidence; 0.75–0.89 = strong evidence; 0.60–0.74 = moderate evidence; < 0.60 = ambiguous, apply linguistic judgement.
+    Apply your own linguistic knowledge only when databases are absent, low-frequency, or contradictory.
+    Summary — mean frequency ratio per gender: female: 0.71 (1 source); male: 0.62 (1 source).
+
+    The first name of the author is: Andrea.
+    The last name of the author is: Rossi.
+    The author is associated with the following country/countries: FR, IT.
+    Use this as a soft hint for regional naming conventions, not as a hard constraint.
+    Nationality: FR.
+    Language of publication: Italian.
+
+    Please return the response in **strict JSON format only**, with no additional text.
+    Use the following structure:
+    {
+        "author": {
+            "first_name": "Andrea",
+            "last_name": "Rossi",
+            "gender": "male/female/not retrievable",
+            "confidence": 0.95,
+            "reasoning_code": "empirical_database/cultural_origin/linguistic_pattern/ambiguous/insufficient_data"
+        }
+    }

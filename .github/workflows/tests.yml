@@ -1,0 +1,21 @@
+name: tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_call:   # reused by release.yml before publishing
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Not one configuration twice: the lockfile resolves pandas 2 below 3.11
+        # and pandas 3 above it, and they disagree about missing values.
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --python ${{ matrix.python }} --extra dev pytest -q
