@@ -1,5 +1,8 @@
 # Prenomen
 
+[![PyPI](https://img.shields.io/pypi/v/prenomen)](https://pypi.org/project/prenomen/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24743302.svg)](https://doi.org/10.5281/zenodo.24743302)
+
 Infer gender from a personal name, combining name-gender dictionaries with a
 language model. One name in, one result out:
 
@@ -437,8 +440,11 @@ other code.
 
 Olivier Philippe ([ORCID 0000-0003-3180-2025](https://orcid.org/0000-0003-3180-2025)).
 
-To cite Prenomen, use the metadata in `CITATION.cff`, or the "Cite this
-repository" button on GitHub.
+To cite Prenomen, use its Zenodo DOI,
+[10.5281/zenodo.24743302](https://doi.org/10.5281/zenodo.24743302), which always
+resolves to the latest version; each release also has its own version DOI on that
+page. The metadata are also in `CITATION.cff` and behind the "Cite this repository"
+button on GitHub.
 
 ## License
 

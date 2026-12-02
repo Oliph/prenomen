@@ -10,6 +10,7 @@ authors:
 version: 2.0.0
 date-released: "2026-12-01"
 license: MIT
+doi: 10.5281/zenodo.24743302
 repository-code: "https://github.com/Oliph/prenomen"
 abstract: >-
   Infer gender from a personal name, combining name-gender dictionaries with a
