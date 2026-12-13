@@ -37,7 +37,7 @@ from .confidence import source_meta_from_specs, weighted_dict_confidence
 from .dict_lookup import MultiDBLookup
 from .dictionaries import DictionarySpec, spec as builtin_spec
 from .models import DictMatch, Gender, LLMAuthorResponse, LLMResponse, ReasoningCode
-from .names import normalize_context, normalize_country_label
+from .names import is_initials_only, normalize_context, normalize_country_label
 from .prompt import build_prompt_template
 from .results import CORE_COLUMNS, GenderResult, NameQuery, Verdict
 
@@ -171,6 +171,7 @@ class Prenomen:
         template_dir: str | os.PathLike | None = None,
         country_label: str = "affiliation",
         context_labels: Mapping[str, str] | None = None,
+        skip_initials: bool = True,
         preload: bool = False,
         client: Any = None,
     ) -> None:
@@ -210,6 +211,9 @@ class Prenomen:
         self._parameters = dict(parameters or {})
         self._max_workers = max_workers
         self._threshold = float(dict_bypass_threshold)
+        if not isinstance(skip_initials, bool):
+            raise ValueError(f"skip_initials must be true or false; found {skip_initials!r}")
+        self._skip_initials = skip_initials
         self._cache_size = cache_size
 
         self._specs = [self._as_spec(d, dictionary_dir) for d in dictionaries]
@@ -411,6 +415,15 @@ class Prenomen:
         """Resolve one query. Never raises: a failure becomes an ERROR result."""
         try:
             query = self._with_labels(query)
+            if self._skip_initials and is_initials_only(query.first_name):
+                # "J." or "J. P." says nothing about gender: no lookup, no model call.
+                return _result(
+                    query,
+                    gender=Gender.NOT_RETRIEVABLE,
+                    confidence=0.0,
+                    reasoning_code=ReasoningCode.INSUFFICIENT_DATA,
+                    decided_by=Verdict.INPUT,
+                )
             matches = self._lookup.query(
                 query.first_name, query.last_name, query.countries
             )

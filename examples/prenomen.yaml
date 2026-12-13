@@ -36,6 +36,10 @@ inference:
   # reads as "frequency ratio at least 0.85". Set 0.0 to always call the model.
   dict_bypass_threshold: 0.85
 
+  # Answer `not retrievable` without a lookup or a model call when the given name
+  # is only initials ("J.", "J. P."): an initial says nothing about gender.
+  skip_initials: true
+
   # Remember this many model answers per process. Repeated names then cost
   # nothing. null for unbounded, 0 to disable.
   cache_size: 100000

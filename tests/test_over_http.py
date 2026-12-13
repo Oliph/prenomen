@@ -167,7 +167,7 @@ def test_two_failures_then_success_is_retried_by_the_sdk(endpoint):
 def test_a_permanently_failing_endpoint_yields_error_results_and_finishes(endpoint):
     endpoint.state["fail_always"] = True
     with engine(endpoint, max_retries=0) as p:
-        results = list(p.infer_many([("A", "One"), ("B", "Two"), ("C", "Three")]))
+        results = list(p.infer_many([("Ann", "One"), ("Bea", "Two"), ("Cid", "Three")]))
     assert len(results) == 3
     assert all(r.decided_by is Verdict.ERROR for r in results)
     assert all(not r.ok and r.error for r in results)
@@ -198,6 +198,6 @@ def test_repeated_names_over_http_are_asked_once(endpoint):
 def test_the_connection_is_reused_across_many_names(endpoint):
     # One pooled client, not one per call: 30 names must not mean 30 handshakes.
     with engine(endpoint, max_workers=2) as p:
-        results = list(p.infer_many([("N", f"S{i}") for i in range(30)]))
+        results = list(p.infer_many([("Nia", f"S{i}") for i in range(30)]))
     assert len(results) == 30
     assert len(endpoint.requests) == 30

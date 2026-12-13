@@ -35,6 +35,7 @@ class Verdict(str, Enum):
 
     DICTIONARY = "dictionary"  # the bypass gate was met; the model was never called
     MODEL = "model"  # the model answered
+    INPUT = "input"  # the given name is initials only; neither dictionaries nor model asked
     ERROR = "error"  # no answer was obtained
 
 

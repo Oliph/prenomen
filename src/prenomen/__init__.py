@@ -32,7 +32,7 @@ _LAZY = {
 }
 
 from .models import DictMatch, Gender, ReasoningCode
-from .names import split_full_name
+from .names import is_initials_only, split_full_name
 from .results import GenderResult, NameQuery, Verdict
 
 __all__ = [
@@ -47,6 +47,7 @@ __all__ = [
     "Verdict",
     "__version__",
     "dictionary_dir",
+    "is_initials_only",
     "split_full_name",
 ]
 

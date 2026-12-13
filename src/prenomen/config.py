@@ -73,6 +73,7 @@ _INFERENCE_KEYS = (
     "max_retries",
     "cache_size",
     "template_dir",
+    "skip_initials",
     "preload",
 )
 

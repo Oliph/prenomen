@@ -117,6 +117,31 @@ def test_lookup_consults_the_dictionaries_without_calling_the_model(stub, dictio
     assert stub.calls == []
 
 
+@pytest.mark.parametrize("first", ["J.", "J. P.", "M.-A.", "J"])
+def test_initials_only_are_not_retrievable_without_a_model_call(stub, dictionary, first):
+    result = engine(stub, dictionary).infer(first, "Curie")
+    assert result.decided_by is Verdict.INPUT
+    assert result.gender is Gender.NOT_RETRIEVABLE
+    assert result.reasoning_code is ReasoningCode.INSUFFICIENT_DATA
+    assert result.ok and result.to_dict()["dict_bypass"] is False
+    assert stub.calls == []
+
+
+def test_a_single_cjk_character_is_a_given_name_not_an_initial(stub):
+    assert engine(stub).infer("悦", "王").decided_by is Verdict.MODEL
+
+
+def test_the_initials_guard_can_be_turned_off(stub, dictionary):
+    result = engine(stub, dictionary, skip_initials=False).infer("J.", "Curie")
+    assert result.decided_by is Verdict.MODEL
+    assert len(stub.calls) == 1
+
+
+def test_skip_initials_must_be_a_boolean(stub):
+    with pytest.raises(ValueError, match="skip_initials"):
+        engine(stub, skip_initials="no")
+
+
 # -- the cache -------------------------------------------------------------
 
 
@@ -222,7 +247,7 @@ def test_tuples_and_mappings_are_accepted(stub, dictionary):
 
 def test_one_failing_name_does_not_stop_the_others():
     stub = StubClient(fail_on=("Bad",))
-    out = list(engine(stub).infer_many([("A", "Good"), ("B", "Bad"), ("C", "Also")]))
+    out = list(engine(stub).infer_many([("Ann", "Good"), ("Bea", "Bad"), ("Cid", "Also")]))
     assert [r.ok for r in out] == [True, False, True]
 
 
@@ -240,7 +265,7 @@ def test_a_name_whose_lookup_raises_yields_an_error_result_and_does_not_hang(
     monkeypatch.setattr(p._lookup, "query", exploding)
     finished = []
     runner = threading.Thread(
-        target=lambda: finished.extend(p.infer_many([("A", "B"), ("C", "D")]))
+        target=lambda: finished.extend(p.infer_many([("Ann", "B"), ("Cid", "D")]))
     )
     runner.start()
     runner.join(timeout=30)

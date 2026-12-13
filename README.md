@@ -197,7 +197,7 @@ r = p.infer("Marie", "Curie", countries=["FR"])
 | `gender` | `Gender.MALE`, `Gender.FEMALE`, or `Gender.NOT_RETRIEVABLE` |
 | `confidence` | 0 to 1; the model's own, or the dictionary confidence on a bypass |
 | `reasoning_code` | why: `empirical_database`, `cultural_origin`, `linguistic_pattern`, `ambiguous`, `insufficient_data`, `dict_bypass`. `None` on a failure |
-| `decided_by` | `Verdict.DICTIONARY`, `Verdict.MODEL`, or `Verdict.ERROR` |
+| `decided_by` | `Verdict.DICTIONARY`, `Verdict.MODEL`, `Verdict.INPUT` (the given name is initials only), or `Verdict.ERROR` |
 | `cached` | a model answer was reused rather than requested |
 | `countries` | as normalised: trimmed, upper-cased, deduplicated, sorted |
 | `dict_matches` | one entry per loaded dictionary, matched or not, so you can audit the evidence |
@@ -327,6 +327,24 @@ names to the model, set it to `0.0` to always call the model.
 
 `not retrievable` is an abstention, not a prediction. Score it as such, keeping
 coverage and accuracy-on-answered separate.
+
+**Initials.** A given name that is only initials (`"J."`, `"J. P."`, `"M.-A."`) carries
+no information on gender, so it is answered `not retrievable` with
+`decided_by=Verdict.INPUT` and `reasoning_code=insufficient_data`, without a
+dictionary lookup or a model call. Bibliographic sources often print authors this
+way, and without the guard a model tends to answer `male` for them, which biases a
+share of women downwards. A single CJK character is a complete given name and is
+not treated as an initial. `skip_initials=False` restores the 2.0 behaviour;
+`prenomen.is_initials_only` exposes the test.
+
+**Splitting a single name column.** `prenomen.split_full_name` splits before the
+last word, except that surname particles and conjunctions join the surname
+(`"Marina van Geenhuizen"`, `"Juan de la Cruz"`, `"Santiago Ramón y Cajal"`),
+trailing initials stay with it (`"Alfonso Cordero F."`), and CJK names written
+without spaces are taken surname-first, with Chinese two-character surnames
+(欧阳, 司马, ...) recognised. A name whose order is unknown, such as a surname
+followed by initials (`"De Nicola P"`), cannot be split reliably from the string
+alone; if your source gives the given and family names separately, use them.
 
 A caution if you validate against known-correct labels. Gold labels derived from
 names, including any name-gender dictionary, are circular here: the pipeline

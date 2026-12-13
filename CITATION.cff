@@ -7,8 +7,8 @@ authors:
     given-names: Olivier
     orcid: "https://orcid.org/0000-0003-3180-2025"
     affiliation: "Barcelona Supercomputing Center"
-version: 2.0.0
-date-released: "2026-12-01"
+version: 2.1.0
+date-released: "2026-12-11"
 license: MIT
 doi: 10.5281/zenodo.24743302
 repository-code: "https://github.com/Oliph/prenomen"
