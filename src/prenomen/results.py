@@ -27,6 +27,7 @@ CORE_COLUMNS = (
     "dict_bypass",
     "cached",
     "error",
+    "dict_fallback_key",
 )
 
 
@@ -35,7 +36,9 @@ class Verdict(str, Enum):
 
     DICTIONARY = "dictionary"  # the bypass gate was met; the model was never called
     MODEL = "model"  # the model answered
-    INPUT = "input"  # the given name is initials only; neither dictionaries nor model asked
+    # The given name is initials only, or the field holds several people (";");
+    # neither dictionaries nor model asked.
+    INPUT = "input"
     ERROR = "error"  # no answer was obtained
 
 
@@ -147,6 +150,10 @@ class GenderResult:
         row["dict_bypass"] = self.decided_by is Verdict.DICTIONARY
         row["cached"] = self.cached
         row["error"] = self.error or ""
+        row["dict_fallback_key"] = next(
+            (m.fallback_key for m in self.dict_matches if m.found and m.fallback_key),
+            "",
+        )
         for match in self.dict_matches:
             hit = match.found and match.gender is not None
             row[f"{match.source}_gender"] = match.gender.value if hit else ""

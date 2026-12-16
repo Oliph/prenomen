@@ -72,11 +72,89 @@ def _initial(token: str) -> bool:
     return _TWO_LETTERS.search(token) is None
 
 
+# A field holding several people: "Strandberg, G.W.; Lewis, S.N.".
+_MULTI_SEPARATORS = (";", "；")
+_COMMAS = (",", "，")
+_COMMA_RE = re.compile("[,，]")
+
+# Comma segments that are not part of a name. Matched with dots and spaces removed
+# and case ignored, except MD: "Md." is the usual abbreviation of Mohammad
+# ("Rahman, Md."), so only the capitalised degree is dropped.
+_SUFFIXES = frozenset({"jr", "sr", "ii", "iii", "iv", "phd"})
+_MD = frozenset({"MD", "M.D.", "M.D", "M. D."})
+# Catalogue dates: "1822-", "1822-1890", "-1890", "b. 1950", "d. 1890", "fl. 1650".
+_DATE = re.compile(
+    r"^(?:(?:b|d|fl|born|died)\.?\s*)?-?\d{3,4}\??(?:\s*[-–]\s*(?:\d{3,4}\??)?)?\.?$",
+    re.IGNORECASE,
+)
+
+
+def _is_suffix_or_date(segment: str) -> bool:
+    if segment in _MD:
+        return True
+    if segment.replace(".", "").replace(" ", "").lower() in _SUFFIXES:
+        return True
+    return _DATE.match(segment) is not None
+
+
+def is_multi_person(first_name: str, last_name: str = "") -> bool:
+    """True when either name holds a ";" (or "；"): several people in one field."""
+    return any(
+        isinstance(part, str) and any(sep in part for sep in _MULTI_SEPARATORS)
+        for part in (first_name, last_name)
+    )
+
+
+def first_given_word(first_name: str) -> str | None:
+    """The first word of a multi-word given name that can carry gender, or None.
+
+    Skips initials and surname particles: "J. Robert" gives "Robert", "Luis Manuel"
+    gives "Luis". Words are split on whitespace only, so "Jean-Pierre" is one word
+    and gives None, as does any single-word name. Used by the dictionary lookup as
+    its last resort, after the full name and the whole first name have missed.
+    """
+    if not isinstance(first_name, str):
+        return None
+    tokens = first_name.split()
+    if len(tokens) < 2:
+        return None
+    for token in tokens:
+        if _initial(token) or token.lower().rstrip(".") in _PARTICLES:
+            continue
+        return token
+    return None
+
+
 def split_full_name(full: str) -> tuple[str, str] | None:
     """Split a single full-name string into (first, last), or None if unusable.
 
-    Splits before the last word, with three corrections, each checked against the
-    given/family split that ORCID records for the same people:
+    Two library-catalogue conventions are read first; a string with neither a comma
+    nor a semicolon is split exactly as in 2.1.0 (see below).
+
+    * **Several people.** A ";" (or "；") inside the string, as in "Strandberg,
+      G.W.; Lewis, S.N.", means the field holds more than one person. The string is
+      returned whole as the first name, ``(full, "")``, never None, so a table
+      runner keeps the row; the engine answers it as ``Verdict.INPUT``. Leading and
+      trailing semicolons are dropped first and do not count.
+    * **"Surname, Given".** The string is cut at commas (also "，"). Segments that
+      are only a suffix (Jr, Sr, II, III, IV, PhD; MD or M.D. in capitals, so the
+      "Md." abbreviating Mohammad is kept) or a date ("1822-", "1822-1890",
+      "b. 1950") are dropped. Then:
+
+      - one segment left: split as a name without commas ("John Smith, Jr." gives
+        ("John", "Smith"));
+      - two: ("Given", "Surname"), each kept whole ("Soto Rueda, Leidy Milena"
+        gives ("Leidy Milena", "Soto Rueda"));
+      - three or more: taken as several people ("Smith, J., Brown, K."), returned
+        as the segments joined by "; " in the first name, so they get the same
+        INPUT verdict as a semicolon list.
+
+    None is returned only for a blank or non-string input, as in 2.1.0: a string
+    left with nothing usable (";", "Jr., 1950") comes back whole as the first name.
+
+    A string without "," "，" or ";" splits before the last word, with three
+    corrections, each checked against the given/family split that ORCID records for
+    the same people:
 
     * trailing initials stay with the surname: "Alfonso Cordero F." gives
       ("Alfonso", "Cordero F."), except after a leading particle, where the name is
@@ -91,6 +169,30 @@ def split_full_name(full: str) -> tuple[str, str] | None:
     """
     if not isinstance(full, str) or not full.strip():
         return None
+    if not any(sep in full for sep in _MULTI_SEPARATORS + _COMMAS):
+        return _split_by_words(full)  # the 2.1.0 path, untouched
+    # As given, whitespace collapsed: what a string with nothing usable left comes
+    # back as, so it stays a row (the engine answers ";" or "," as INPUT).
+    whole = " ".join(full.split())
+    full = full.strip().strip("".join(_MULTI_SEPARATORS) + " \t\r\n")
+    if not full or any(sep in full for sep in _MULTI_SEPARATORS):
+        return whole, ""
+    segments = [
+        seg
+        for seg in (" ".join(part.split()) for part in _COMMA_RE.split(full))
+        if seg and not _is_suffix_or_date(seg)
+    ]
+    if not segments:
+        return whole, ""
+    if len(segments) == 1:
+        return _split_by_words(segments[0])
+    if len(segments) == 2:
+        return segments[1], segments[0]
+    return "; ".join(segments), ""
+
+
+def _split_by_words(full: str) -> tuple[str, str]:
+    """The 2.1.0 splitter, for a non-blank string without commas or semicolons."""
     tokens = full.split()
     if len(tokens) == 1:
         full = tokens[0]

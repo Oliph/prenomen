@@ -37,7 +37,12 @@ from .confidence import source_meta_from_specs, weighted_dict_confidence
 from .dict_lookup import MultiDBLookup
 from .dictionaries import DictionarySpec, spec as builtin_spec
 from .models import DictMatch, Gender, LLMAuthorResponse, LLMResponse, ReasoningCode
-from .names import is_initials_only, normalize_context, normalize_country_label
+from .names import (
+    is_initials_only,
+    is_multi_person,
+    normalize_context,
+    normalize_country_label,
+)
 from .prompt import build_prompt_template
 from .results import CORE_COLUMNS, GenderResult, NameQuery, Verdict
 
@@ -415,6 +420,17 @@ class Prenomen:
         """Resolve one query. Never raises: a failure becomes an ERROR result."""
         try:
             query = self._with_labels(query)
+            if is_multi_person(query.first_name, query.last_name):
+                # "Strandberg, G.W.; Lewis, S.N." is several people in one field:
+                # there is no one gender to give. Always on, unlike the initials
+                # guard, since no answer would be about the row's author.
+                return _result(
+                    query,
+                    gender=Gender.NOT_RETRIEVABLE,
+                    confidence=0.0,
+                    reasoning_code=ReasoningCode.INSUFFICIENT_DATA,
+                    decided_by=Verdict.INPUT,
+                )
             if self._skip_initials and is_initials_only(query.first_name):
                 # "J." or "J. P." says nothing about gender: no lookup, no model call.
                 return _result(

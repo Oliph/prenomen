@@ -34,6 +34,7 @@ import pandas as pd
 
 from .dictionaries import DictionarySpec
 from .models import DictMatch, Gender
+from .names import first_given_word
 
 logger = logging.getLogger(__name__)
 
@@ -356,13 +357,18 @@ class MultiDBLookup:
         """Return one DictMatch per dictionary (found=True only when matched).
 
         The full name is tried first, then the first name alone, so dictionaries
-        indexed either way work without configuration. Country-aware sources
-        receive ``countries`` and filter on it.
+        indexed either way work without configuration. When both miss and the first
+        name has several words, its first word that is neither an initial nor a
+        particle is tried last ("Luis Manuel" -> "luis"); such a match carries that
+        word as ``fallback_key``. Each source falls back on its own. Country-aware
+        sources receive ``countries`` and filter on it.
         """
         self.load()
         results = []
         key_first = first_name.strip().lower()
         key_full = f"{first_name.strip()} {last_name.strip()}".strip().lower()
+        word = first_given_word(first_name)
+        key_word = word.lower() if word and word.lower() != key_first else None
         countries = list(countries) if countries else None
 
         for source, index in self._indexes.items():
@@ -370,6 +376,15 @@ class MultiDBLookup:
                 match = index(key_first, key_full, countries)
             else:
                 match = index.get(key_full) or index.get(key_first)
+            if not match and key_word:
+                match = (
+                    index(key_word, key_word, countries)
+                    if callable(index)
+                    else index.get(key_word)
+                )
+                if match:
+                    # A copy: plain indexes hand out shared DictMatch objects.
+                    match = match.model_copy(update={"fallback_key": key_word})
             results.append(match if match else self._not_found[source])
 
         return results

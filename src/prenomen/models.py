@@ -39,6 +39,10 @@ class DictMatch(BaseModel):
     gender: Optional[Gender] = None
     frequency: Optional[float] = None  # ratio of dominant gender among all occurrences (0-1)
     found: bool
+    # Set only when the match came from the first-word fallback: the word that was
+    # looked up ("luis" for "Luis Manuel") after the full name and the whole first
+    # name missed. Not rendered in the prompt.
+    fallback_key: Optional[str] = None
 
 
 class LLMAuthorResponse(BaseModel):

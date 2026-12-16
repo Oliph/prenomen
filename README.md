@@ -197,10 +197,10 @@ r = p.infer("Marie", "Curie", countries=["FR"])
 | `gender` | `Gender.MALE`, `Gender.FEMALE`, or `Gender.NOT_RETRIEVABLE` |
 | `confidence` | 0 to 1; the model's own, or the dictionary confidence on a bypass |
 | `reasoning_code` | why: `empirical_database`, `cultural_origin`, `linguistic_pattern`, `ambiguous`, `insufficient_data`, `dict_bypass`. `None` on a failure |
-| `decided_by` | `Verdict.DICTIONARY`, `Verdict.MODEL`, `Verdict.INPUT` (the given name is initials only), or `Verdict.ERROR` |
+| `decided_by` | `Verdict.DICTIONARY`, `Verdict.MODEL`, `Verdict.INPUT` (the given name is initials only, or the field holds several people), or `Verdict.ERROR` |
 | `cached` | a model answer was reused rather than requested |
 | `countries` | as normalised: trimmed, upper-cased, deduplicated, sorted |
-| `dict_matches` | one entry per loaded dictionary, matched or not, so you can audit the evidence |
+| `dict_matches` | one entry per loaded dictionary, matched or not, so you can audit the evidence; `fallback_key` is set on a match found through the first word of the given name |
 | `dict_gender`, `dict_confidence` | what the dictionaries said, reported **even when the model overruled them** |
 | `record` | whatever you passed in |
 | `error`, `exception` | set only when `decided_by` is `ERROR` |
@@ -209,7 +209,8 @@ r = p.infer("Marie", "Curie", countries=["FR"])
 `to_dict()` flattens this to the column names the 1.x TSV used, so analysis scripts
 written against published output still read: `gender`, `llm_confidence`,
 `reasoning_code`, `dict_bypass`, plus `<source>_gender` and `<source>_freq` per
-dictionary, and `cached` and `error`. Two of those names are inherited misnomers —
+dictionary, `cached` and `error`, and (since 2.2.0) `dict_fallback_key`: the word a
+first-word fallback match was found under, or empty. Two of those names are inherited misnomers —
 `llm_confidence` carries the *dictionary* confidence on a bypassed row — and they
 are kept anyway, because renaming the data buys nothing and costs comparability.
 
@@ -337,6 +338,18 @@ share of women downwards. A single CJK character is a complete given name and is
 not treated as an initial. `skip_initials=False` restores the 2.0 behaviour;
 `prenomen.is_initials_only` exposes the test.
 
+**Several people in one field.** A first or last name containing `;` (as in
+`"Strandberg, G.W.; Lewis, S.N."`) is answered the same way, `not retrievable` with
+`decided_by=Verdict.INPUT`, whatever `skip_initials` says; `prenomen.is_multi_person`
+exposes the test.
+
+**Multi-word given names.** Each dictionary is tried on the full name, then the whole
+first name, then, if the first name has several words, its first word that is not an
+initial or a particle (`"Luis Manuel"` → `"luis"`, `"J. Robert"` → `"robert"`;
+`"Jean-Pierre"` is one word). A match found that way can bypass the model like any
+other; on the gold set behind `CHANGELOG.md` such bypasses were as accurate as
+full-name ones. The `dict_fallback_key` column counts them.
+
 **Splitting a single name column.** `prenomen.split_full_name` splits before the
 last word, except that surname particles and conjunctions join the surname
 (`"Marina van Geenhuizen"`, `"Juan de la Cruz"`, `"Santiago Ramón y Cajal"`),
@@ -345,6 +358,14 @@ without spaces are taken surname-first, with Chinese two-character surnames
 (欧阳, 司马, ...) recognised. A name whose order is unknown, such as a surname
 followed by initials (`"De Nicola P"`), cannot be split reliably from the string
 alone; if your source gives the given and family names separately, use them.
+
+Since 2.2.0 a comma marks the library-catalogue order `"Surname, Given"`:
+`"Soto Rueda, Leidy Milena"` gives `("Leidy Milena", "Soto Rueda")`. Segments that are
+only a suffix (Jr, Sr, II–IV, PhD, MD) or a date (`"1822-"`, `"b. 1950"`) are dropped
+first, so `"John Smith, Jr."` gives `("John", "Smith")`. Three or more segments left
+(`"Smith, J., Brown, K."`) are read as several people and returned joined by `"; "`,
+so the engine answers them as INPUT; a `;` in the string is returned whole for the
+same reason. A string without commas or semicolons splits exactly as in 2.1.0.
 
 A caution if you validate against known-correct labels. Gold labels derived from
 names, including any name-gender dictionary, are circular here: the pipeline

@@ -330,3 +330,60 @@ def test_a_home_relative_path_is_expanded(tmp_path, monkeypatch):
     write(tmp_path, "d.csv", "name,male,female\nada,0,100\n")
     lookup = MultiDBLookup([counts_spec("s", "~/d.csv")])
     assert lookup.query("Ada", "")[0].gender is Gender.FEMALE
+
+
+# -- 2.2.0: first-word fallback ------------------------------------------------
+
+
+def test_a_multi_word_first_name_falls_back_to_its_first_word(tmp_path):
+    path = write(tmp_path, "d.csv", "name,male,female\nluis,99,1\nrobert,98,2\n")
+    lookup = MultiDBLookup([counts_spec("s", path)])
+    match = lookup.query("Luis Manuel", "Cervantes")[0]
+    assert (match.gender, match.fallback_key) == (Gender.MALE, "luis")
+    # initials and particles are skipped
+    assert lookup.query("J. Robert", "Smith")[0].fallback_key == "robert"
+
+
+def test_full_and_first_name_hits_win_over_the_fallback(tmp_path):
+    path = write(tmp_path, "d.csv", "name,male,female\n"
+                 "luis,99,1\nluis manuel,10,90\nana luis smith,0,100\n")
+    lookup = MultiDBLookup([counts_spec("s", path)])
+    first = lookup.query("Luis Manuel", "Cervantes")[0]
+    assert (first.gender, first.fallback_key) == (Gender.FEMALE, None)
+    full = lookup.query("Ana Luis", "Smith")[0]
+    assert (full.frequency, full.fallback_key) == (1.0, None)
+
+
+def test_single_and_hyphenated_names_do_not_fall_back(tmp_path):
+    path = write(tmp_path, "d.csv", "name,male,female\njean,99,1\n")
+    lookup = MultiDBLookup([counts_spec("s", path)])
+    assert lookup.query("Jean-Pierre", "Dupont")[0].found is False
+    assert lookup.query("Jeanne", "Dupont")[0].found is False
+
+
+def test_the_fallback_does_not_mutate_the_shared_index_entry(tmp_path):
+    path = write(tmp_path, "d.csv", "name,male,female\nluis,99,1\n")
+    lookup = MultiDBLookup([counts_spec("s", path)])
+    assert lookup.query("Luis Manuel")[0].fallback_key == "luis"
+    assert lookup.query("Luis")[0].fallback_key is None
+
+
+def test_each_source_falls_back_on_its_own(tmp_path):
+    a = write(tmp_path, "a.csv", "name,male,female\nluis manuel,99,1\n")
+    b = write(tmp_path, "b.csv", "name,male,female\nluis,99,1\n")
+    lookup = MultiDBLookup([counts_spec("a", a), counts_spec("b", b)])
+    first, second = lookup.query("Luis Manuel", "Cervantes")
+    assert (first.found, first.fallback_key) == (True, None)
+    assert (second.found, second.fallback_key) == (True, "luis")
+
+
+def test_the_country_aware_wgnd_index_falls_back_too(tmp_path):
+    path = write(tmp_path, "w.csv", "name,code,gender,wgt\n"
+                 "andrea,IT,M,90\nandrea,FR,F,40\nandrea,GB,F,40\n")
+    spec = DictionarySpec(name="w", path=path, format="wgnd", country_aware=True,
+                          **wgnd_cfg())
+    lookup = MultiDBLookup([spec])
+    for countries, gender in ((["IT"], Gender.MALE), (["FR"], Gender.FEMALE),
+                              (None, Gender.MALE)):
+        match = lookup.query("Andrea Giulia", "Rossi", countries)[0]
+        assert (match.gender, match.fallback_key) == (gender, "andrea")
