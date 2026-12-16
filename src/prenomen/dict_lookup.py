@@ -95,29 +95,47 @@ def _load_wgnd(source: str, path: str, cfg: dict):
         }
     )
 
-    # Pre-aggregate at (name, code, gender) to shrink the map and speed up queries.
-    agg = clean.groupby(["name", "code", "gender"], as_index=False)["weight"].sum()
+    # Both tables below are built without iterating over groupby groups: with 3.8M
+    # names, materialising one small DataFrame per name took minutes. The grouped
+    # frames come out sorted by name, so each name is a contiguous run of rows.
 
+    # Pre-aggregate at (name, code, gender) to shrink the map and speed up queries.
     per_name: dict[str, list[tuple[str, Gender, float]]] = {}
     if country_aware:
-        for name, grp in agg.groupby("name", sort=False):
-            per_name[name] = list(
-                zip(grp["code"].tolist(), grp["gender"].tolist(), grp["weight"].tolist())
-            )
+        agg = clean.groupby(["name", "code", "gender"], as_index=False)["weight"].sum()
+        names = agg["name"].tolist()
+        rows = list(
+            zip(agg["code"].tolist(), agg["gender"].tolist(), agg["weight"].tolist())
+        )
+        del agg
+        start = 0
+        for i in range(1, len(names) + 1):
+            if i == len(names) or names[i] != names[start]:
+                per_name[names[start]] = rows[start:i]
+                start = i
+        del names, rows
 
     # Global (all-country) dominant gender per name, used directly and as fallback.
+    # idxmax keeps the first maximum within each name, so ties go to the gender that
+    # sorts first, as they did with max() over the per-name groups.
     global_agg = clean.groupby(["name", "gender"], as_index=False)["weight"].sum()
-    aggregated: dict[str, DictMatch] = {}
-    for name, grp in global_agg.groupby("name", sort=False):
-        counts = dict(zip(grp["gender"].tolist(), grp["weight"].tolist()))
-        dominant = max(counts, key=counts.__getitem__)
-        total = sum(counts.values())
-        aggregated[name] = DictMatch(
+    by_name = global_agg.groupby("name", sort=True)["weight"]
+    totals = by_name.sum()
+    dominant = global_agg.loc[by_name.idxmax().to_numpy()]
+    aggregated: dict[str, DictMatch] = {
+        name: DictMatch(
             source=source,
-            gender=dominant,
-            frequency=counts[dominant] / total if total > 0 else None,
+            gender=gender,
+            frequency=weight / total if total > 0 else None,
             found=True,
         )
+        for name, gender, weight, total in zip(
+            dominant["name"].tolist(),
+            dominant["gender"].tolist(),
+            dominant["weight"].tolist(),
+            totals.tolist(),
+        )
+    }
 
     logger.info(
         f"{source}: loaded {len(aggregated):,} name entries "
